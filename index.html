@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style>
+<title>Store Price Calculator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: phone-first price list, sticky search on top, sticky total bar at the bottom that opens the order breakdown */
+:root{
+  --bg:#EEF2F4; --surface:#FFFFFF; --ink:#13212B; --muted:#5B6B77; --line:#D8E0E5;
+  --accent:#0E7A6B; --accent-ink:#FFFFFF; --accent-soft:#DDF1EC;
+  --bar:#13212B; --bar-ink:#FFFFFF; --warn:#B42318;
+  --f-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-head:'Space Grotesk','Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E161C; --surface:#16222B; --ink:#E8EFF3; --muted:#93A4B0; --line:#26343E;
+  --accent:#3CC2AC; --accent-ink:#06211C; --accent-soft:#12332E;
+  --bar:#223644; --bar-ink:#FFFFFF; --warn:#FF8A7A; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E161C; --surface:#16222B; --ink:#E8EFF3; --muted:#93A4B0; --line:#26343E;
+  --accent:#3CC2AC; --accent-ink:#06211C; --accent-soft:#12332E;
+  --bar:#223644; --bar-ink:#FFFFFF; --warn:#FF8A7A; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 210px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:640px;margin:0 auto}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:14px 0 8px;display:grid;gap:10px}
+h1{font-family:var(--f-head);font-size:22px;margin:0;letter-spacing:-.01em}
+.search{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);
+  padding:0 14px;font:inherit;font-size:16px}
+.search:focus-visible,button:focus-visible,.qty:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--surface);
+  color:var(--ink);font:inherit;font-weight:500;cursor:pointer}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tab{height:38px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-weight:600;cursor:pointer}
+.tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px;margin-top:12px}
+.card h3{margin:0;font-family:var(--f-head);font-size:16px}
+.field{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:500}
+.rinput{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 12px;font:inherit;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.rinput:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rrow{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:10px}
+.rout{background:var(--accent-soft);border-radius:12px;padding:14px;display:grid;gap:4px}
+.rout b{font-family:var(--f-head);font-size:34px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.rout span{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.qt{display:grid;gap:0}
+.qt div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.qt div:first-child{border-top:0}
+.qt b{font-family:var(--f-head)}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.mrow:first-of-type{border-top:0}
+.mrow button{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--warn);font:inherit;cursor:pointer}
+.addbtn{height:46px;border-radius:10px;border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600;font-size:16px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:18px 0 8px;font-weight:600}
+.list{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--surface);
+  border:1px solid var(--line);border-radius:12px;padding:10px 10px 10px 14px}
+.row.on{border-color:var(--accent);background:var(--accent-soft)}
+.name{font-weight:500;overflow-wrap:anywhere}
+.price{font-family:var(--f-head);font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px;margin-top:2px}
+.row.on .price{color:var(--ink)}
+.step{display:flex;align-items:center;gap:6px}
+.btn{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center;font-family:var(--f-body)}
+.btn.add{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:active{transform:scale(.95)}
+.qty{width:48px;height:40px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--surface);
+  color:var(--ink);font:inherit;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.qty::-webkit-outer-spin-button,.qty::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.empty{color:var(--muted);padding:24px 0;text-align:center}
+/* bottom bar */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bar);color:var(--bar-ink);
+  padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18)}
+.dock-in{max-width:640px;margin:0 auto}
+.receipt{max-height:30vh;overflow-y:auto;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.18);padding-bottom:6px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-top:1px solid rgba(255,255,255,.1)}
+.line:first-child{border-top:0}
+.line b{font-weight:600;overflow-wrap:anywhere}
+.line .calc{grid-column:1;font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
+.line .amt{grid-row:1;grid-column:2;font-family:var(--f-head);font-weight:700;font-variant-numeric:tabular-nums}
+.line .rm{grid-row:2;grid-column:2;justify-self:end;background:none;border:0;color:var(--bar-ink);opacity:.7;font:inherit;font-size:13px;cursor:pointer;padding:2px 0;text-decoration:underline}
+.bar{display:flex;align-items:center;gap:12px}
+.toggle{flex:1;min-width:0;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}
+.toggle small{display:block;opacity:.75;font-size:13px}
+.total{font-family:var(--f-head);font-weight:700;font-size:28px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.clear{height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.clear[data-armed="true"]{background:var(--warn);border-color:var(--warn);color:#fff}
+.clear:disabled{opacity:.35;cursor:default}
+.pay{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px;align-items:end}
+.paylab{display:grid;gap:4px;font-size:13px;opacity:.9}
+#money{width:100%;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:18px;font-weight:600;padding:0 12px;font-variant-numeric:tabular-nums}
+#money::placeholder{color:rgba(255,255,255,.45);font-weight:400}
+#money:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.chg{display:grid;gap:4px;font-size:13px}
+.chg b{font-family:var(--f-head);font-size:26px;font-variant-numeric:tabular-nums;line-height:44px;height:44px}
+.chg b.short{color:#FFB4A9}
+@media (prefers-reduced-motion:no-preference){.btn{transition:transform .08s}}
+</style>
+
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Store Price Calculator</h1>
+    <div class="tabs" role="group" aria-label="View">
+      <button class="tab" id="tabProd" aria-pressed="true">Products</button>
+      <button class="tab" id="tabRice" aria-pressed="false">Rice</button>
+    </div>
+    <input id="q" class="search" type="search" placeholder="Search product (ex: Tempura)" autocomplete="off" aria-label="Search product">
+    <div class="chips" id="chips" role="group" aria-label="Category"></div>
+  </header>
+  <main id="list"></main>
+  <section id="rice" hidden>
+    <div class="card" id="riceEmpty" hidden><p class="empty" style="padding:8px 0">Wala pang bigas. Ilagay sa baba ang pangalan at presyo kada kilo.</p></div>
+    <div class="card" id="riceCalc">
+      <h3>Rice calculator</h3>
+      <div class="tabs" role="group" aria-label="Mode">
+        <button class="tab" id="mM" aria-pressed="true">Pera → Kilo</button>
+        <button class="tab" id="mW" aria-pressed="false">Kilo → Pera</button>
+      </div>
+      <label class="field">Klase ng bigas<select id="riceType" class="rinput"></select></label>
+      <label class="field" id="moneyField">Pera ng customer (₱)<input id="riceM" class="rinput" type="number" inputmode="decimal" min="0" placeholder="ex: 200"></label>
+      <div class="rrow" id="weightRow" hidden>
+        <label class="field">Bigat<input id="riceW" class="rinput" type="number" inputmode="decimal" min="0" placeholder="ex: 250"></label>
+        <label class="field">Unit<select id="riceU" class="rinput"><option value="g">grams</option><option value="kg">kilo</option></select></label>
+      </div>
+      <div class="rout"><span id="riceOutLab">Ilagay sa timbangan</span><b id="riceOut">₱0</b><span id="riceCalcLine">I-type ang bigat sa taas.</span></div>
+      <div class="qt" id="riceQuick" aria-label="Quick prices"></div>
+    </div>
+    <div class="card">
+      <h3>Presyo kada ganta</h3>
+      <span id="gantaFor" style="color:var(--muted);font-size:13px"></span>
+      <label class="field">Kilo ng 1 ganta<input id="gantaKg" class="rinput" type="number" inputmode="decimal" min="0.1" step="0.05" value="2.25"></label>
+      <div class="qt" id="gantaTable"></div>
+    </div>
+    <div class="card">
+      <h3>Presyo ng sako (25 kg)</h3>
+      <div class="qt" id="riceSack"></div>
+    </div>
+    <div class="card">
+      <h3>Dagdag na bigas</h3>
+      <label class="field">Pangalan<input id="riceName" class="rinput" type="text" placeholder="ex: Well-milled"></label>
+      <label class="field">Presyo kada kilo (₱)<input id="ricePrice" class="rinput" type="number" inputmode="decimal" min="0" placeholder="ex: 52"></label>
+      <button class="addbtn" id="riceAdd">Add rice</button>
+      <div id="riceList"></div>
+    </div>
+  </section>
+</div>
+
+<div class="dock"><div class="dock-in">
+  <div class="receipt" id="receipt" hidden></div>
+  <div class="pay" id="pay" hidden>
+    <label class="paylab">Customer money (₱)<input id="money" type="number" inputmode="decimal" min="0" placeholder="ex: 1000"></label>
+    <div class="chg"><span id="changeLab">Change</span><b id="change">₱0</b></div>
+  </div>
+  <div class="bar">
+    <button class="toggle" id="toggle" aria-expanded="false" aria-controls="receipt">
+      <span class="total" id="total">₱0</span>
+      <small id="count">No items yet. Tap + to add.</small>
+    </button>
+    <button class="clear" id="clear" disabled>Clear</button>
+  </div>
+</div></div>
+
+<script>
+const ITEMS = [["Del Monte Pineapple Juice", "Drinks", 40], ["Vitamilk Choco", "Drinks", 40], ["Vitamilk Ube", "Drinks", 45], ["Sting", "Drinks", 23], ["Cobra", "Drinks", 23], ["Coke 12oz", "Drinks", 20], ["Mt. Dew 12oz", "Drinks", 20], ["Royal 12oz", "Drinks", 20], ["C2", "Drinks", 20], ["Coke Litro", "Drinks", 45], ["Royal Litro", "Drinks", 45], ["Sprite Litro", "Drinks", 45], ["Red Horse", "Alcohol", 75], ["Red Horse (Dilay)", "Alcohol", 70], ["Stallion", "Alcohol", 55], ["SanMig Lights", "Alcohol", 55], ["Calamansi Juice", "Drinks", 20], ["Gatorade", "Drinks", 42], ["Nature Spring (small)", "Drinks", 15], ["Nature Spring (big)", "Drinks", 20], ["Coke Sakto", "Drinks", 15], ["Royal Sakto", "Drinks", 15], ["Sprite Sakto", "Drinks", 15], ["Crispy Patata", "Snacks", 30], ["Sweet Corn", "Snacks", 22], ["Tempura", "Snacks", 26], ["Oishi Prawn Crackers (big)", "Snacks", 30], ["Cheese Barrel", "Snacks", 28], ["Peewee", "Snacks", 33], ["Xsakto", "Snacks", 40], ["Labzster", "Snacks", 23], ["Moby (big)", "Snacks", 33], ["Piattos", "Snacks", 40], ["Nova", "Snacks", 40], ["Roller Coaster", "Snacks", 30], ["Chiz Curls", "Snacks", 25], ["Mang Juan (small)", "Snacks", 12], ["Chippy (small)", "Snacks", 10], ["Oishi Prawn Crackers (small)", "Snacks", 10], ["Oheya (small)", "Snacks", 10], ["Kirei (small)", "Snacks", 10], ["Nutri Star (small)", "Snacks", 10], ["Moby (small)", "Snacks", 10], ["Cheeze It (small)", "Snacks", 10], ["Funky (small)", "Snacks", 10], ["Potato Fries (small)", "Snacks", 10], ["Pier28 (small)", "Snacks", 10], ["Crispy Patata (small)", "Snacks", 10], ["RingBee (small)", "Snacks", 10], ["Vegie Flutes (small)", "Snacks", 10], ["Martys Crackling (small)", "Snacks", 10], ["Asahi Sardines", "Canned Goods", 30], ["555 Sardines", "Canned Goods", 30], ["555 Afritada", "Canned Goods", 35], ["555 Caldereta", "Canned Goods", 35], ["555 Mechado", "Canned Goods", 35], ["555 Tuna Sisig", "Canned Goods", 38], ["555 Caldereta Spicy", "Canned Goods", 47], ["Century Tuna", "Canned Goods", 45], ["San Marino", "Canned Goods", 45], ["San Marino Spicy", "Canned Goods", 47], ["555 Spanish", "Canned Goods", 37], ["Fresca Flavored", "Canned Goods", 35], ["Surf Powder", "Laundry & Dish", 10], ["Ariel Powder", "Laundry & Dish", 11], ["Wings Powder", "Laundry & Dish", 20], ["Axion Dishwashing Liquid", "Laundry & Dish", 15], ["Joy", "Laundry & Dish", 18], ["Downy", "Laundry & Dish", 10], ["Del", "Laundry & Dish", 9], ["Speed Babad Powder", "Laundry & Dish", 10], ["Creamsilk", "Personal Care", 10], ["Keratin", "Personal Care", 9], ["Head n Shoulder", "Personal Care", 9], ["Pantene", "Personal Care", 10], ["Rexona Deodorant Sachet", "Personal Care", 8], ["Gard", "Personal Care", 8], ["Palmolive", "Personal Care", 10], ["Closeup", "Personal Care", 10], ["Colgate White Blast", "Personal Care", 13], ["Colgate Ultra Freeze", "Personal Care", 11], ["Colgate Charcoal", "Personal Care", 12], ["Colgate", "Personal Care", 11], ["Tang", "Coffee & Mixes", 25], ["Nestea", "Coffee & Mixes", 25], ["BearBrand Adult Plus", "Coffee & Mixes", 18], ["BearBrand Fortified", "Coffee & Mixes", 14], ["Birchtree", "Coffee & Mixes", 13], ["Milo", "Coffee & Mixes", 12], ["Energen", "Coffee & Mixes", 12], ["Nescafe Creamy Latte", "Coffee & Mixes", 12], ["Nescafe Original Twin Pack", "Coffee & Mixes", 18], ["Nescafe Stick", "Coffee & Mixes", 5], ["Coffee Mate", "Coffee & Mixes", 5], ["Supremo Instant Coffee", "Coffee & Mixes", 5], ["Kopiko Black 3 in 1", "Coffee & Mixes", 10], ["Kopiko Brown Coffee", "Coffee & Mixes", 10], ["Kopiko Brown Coffee Twin Pack", "Coffee & Mixes", 17], ["Kopiko Blanca", "Coffee & Mixes", 17], ["Kapitan Coffee", "Coffee & Mixes", 6], ["Ajinomoto Yellow", "Cooking", 11], ["Ajinomoto Blue", "Cooking", 6], ["Mama Sita's Oyster Sauce", "Cooking", 8], ["Magic Sarap", "Cooking", 8], ["Sinigang Mix", "Cooking", 22], ["Ginisa Mix", "Cooking", 8], ["UFC Ketchup Sachet", "Cooking", 6], ["Knorr Cubes", "Cooking", 9], ["Crispy Fry", "Cooking", 25], ["Crispy Fry (small)", "Cooking", 16], ["Tasty Boy", "Cooking", 16], ["Cream of Mushroom", "Cooking", 60], ["Muncher D'Patata Original", "Snacks", 105], ["Muncher D'Patata Cheese", "Snacks", 68]];
+const KEY = "storecalc-cart-v1";
+const $ = s => document.querySelector(s);
+const fmt = n => "₱" + (Number.isInteger(n) ? n.toLocaleString("en-PH") : n.toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2}));
+const cart = new Map();           // id -> qty (insertion order = order added)
+let cat = "All", term = "", curTotal = 0;
+
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || "[]");
+  saved.forEach(([id, q]) => { if (ITEMS[id] && q > 0) cart.set(id, q); });
+} catch (e) {}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify([...cart])); } catch (e) {} }
+
+function setQty(id, q){
+  q = Math.max(0, Math.min(999, Math.floor(Number(q)) || 0));
+  if (q === 0) cart.delete(id); else cart.set(id, q);
+  save(); paintRow(id); paintSummary();
+}
+
+const cats = ["All", ...new Set(ITEMS.map(i => i[1]))];
+function paintChips(){
+  const box = $("#chips"); box.textContent = "";
+  cats.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = c; b.setAttribute("aria-pressed", String(c === cat));
+    b.onclick = () => { cat = c; paintChips(); paintList(); };
+    box.appendChild(b);
+  });
+}
+
+function rowEl(id){
+  const [name, , price] = ITEMS[id];
+  const r = document.createElement("div"); r.className = "row"; r.dataset.id = id;
+  r.innerHTML = '<div><div class="name"></div><div class="price"></div></div><div class="step"></div>';
+  r.querySelector(".name").textContent = name;
+  r.querySelector(".price").textContent = fmt(price);
+  return r;
+}
+function paintRow(id){
+  const r = document.querySelector('.row[data-id="' + id + '"]'); if (!r) return;
+  const q = cart.get(id) || 0, step = r.querySelector(".step");
+  r.classList.toggle("on", q > 0);
+  step.textContent = "";
+  const mk = (cls, txt, label, fn) => { const b = document.createElement("button"); b.className = "btn " + cls; b.textContent = txt; b.setAttribute("aria-label", label + " " + ITEMS[id][0]); b.onclick = fn; return b; };
+  if (q === 0){ step.appendChild(mk("add", "+", "Add", () => setQty(id, 1))); return; }
+  const inp = document.createElement("input");
+  inp.className = "qty"; inp.type = "number"; inp.inputMode = "numeric"; inp.min = 0; inp.value = q;
+  inp.setAttribute("aria-label", "Quantity of " + ITEMS[id][0]);
+  inp.onchange = () => setQty(id, inp.value);
+  inp.onfocus = () => inp.select();
+  step.append(mk("", "−", "Remove one", () => setQty(id, q - 1)), inp, mk("add", "+", "Add one", () => setQty(id, q + 1)));
+}
+
+function paintList(){
+  const box = $("#list"); box.textContent = "";
+  const t = term.trim().toLowerCase();
+  const ids = ITEMS.map((_, i) => i).filter(i => (cat === "All" || ITEMS[i][1] === cat) && ITEMS[i][0].toLowerCase().includes(t));
+  if (!ids.length){ const e = document.createElement("p"); e.className = "empty"; e.textContent = "No product found. Try another name."; box.appendChild(e); return; }
+  (cat === "All" ? cats.slice(1) : [cat]).forEach(c => {
+    const g = ids.filter(i => ITEMS[i][1] === c); if (!g.length) return;
+    const h = document.createElement("h2"); h.textContent = c; box.appendChild(h);
+    const l = document.createElement("div"); l.className = "list";
+    g.forEach(i => { l.appendChild(rowEl(i)); }); box.appendChild(l);
+    g.forEach(paintRow);
+  });
+}
+
+function paintChange(){
+  $("#pay").hidden = !cart.size;
+  const raw = $("#money").value, m = parseFloat(raw), el = $("#change"), lab = $("#changeLab");
+  if (raw === "" || !(m >= 0)){ lab.textContent = "Change"; el.textContent = "₱0"; el.className = ""; return; }
+  const d = Math.round((m - curTotal) * 100) / 100;
+  if (d >= 0){ lab.textContent = "Change"; el.textContent = fmt(d); el.className = ""; }
+  else { lab.textContent = "Kulang"; el.textContent = fmt(-d); el.className = "short"; }
+}
+
+function paintSummary(){
+  let total = 0, pieces = 0;
+  const rec = $("#receipt"); rec.textContent = "";
+  cart.forEach((q, id) => {
+    const [name, , price] = ITEMS[id], amt = price * q; total += amt; pieces += q;
+    const l = document.createElement("div"); l.className = "line";
+    l.innerHTML = '<b></b><span class="amt"></span><span class="calc"></span><button class="rm">Remove</button>';
+    l.querySelector("b").textContent = name + " × " + q;
+    l.querySelector(".amt").textContent = fmt(amt);
+    l.querySelector(".calc").textContent = fmt(price) + " × " + q;
+    l.querySelector(".rm").onclick = () => setQty(id, 0);
+    rec.appendChild(l);
+  });
+  total = Math.round(total * 100) / 100;
+  $("#total").textContent = fmt(total);
+  curTotal = total; paintChange();
+  $("#count").textContent = cart.size ? cart.size + " item" + (cart.size > 1 ? "s" : "") + ", " + pieces + " pcs. Tap to " + (rec.hidden ? "see" : "hide") + " the list." : "No items yet. Tap + to add.";
+  $("#clear").disabled = !cart.size;
+  if (!cart.size){ rec.hidden = true; $("#toggle").setAttribute("aria-expanded", "false"); }
+}
+
+$("#toggle").onclick = () => {
+  if (!cart.size) return;
+  const rec = $("#receipt"); rec.hidden = !rec.hidden;
+  $("#toggle").setAttribute("aria-expanded", String(!rec.hidden)); paintSummary();
+};
+let armTimer;
+$("#clear").onclick = e => {
+  const b = e.currentTarget;
+  if (b.dataset.armed === "true"){
+    clearTimeout(armTimer); b.dataset.armed = "false"; b.textContent = "Clear";
+    const ids = [...cart.keys()]; cart.clear(); $("#money").value = ""; save(); ids.forEach(paintRow); paintSummary(); return;
+  }
+  b.dataset.armed = "true"; b.textContent = "Tap again";
+  armTimer = setTimeout(() => { b.dataset.armed = "false"; b.textContent = "Clear"; }, 3000);
+};
+$("#q").oninput = e => { term = e.target.value; paintList(); };
+$("#money").oninput = paintChange;
+
+/* ---- Rice ---- */
+const RICE_KEY = "storecalc-rice-v1";
+const RICE_DEFAULT = [          // [name, price per kg]
+  ["Amiga Rice",52],["Princess Bea",58],["Local Rice Denorado",53],["Perfect Hasmin",58],["Ram's Local Rice",52],
+  ["Local Rice (Bahay)",45],["Royal Hasmin",58],["Local Rice (Laon)",48],["Buko Pandan",53],["Sampaguita Hasmin",58],
+  ["Local Choice Rice",53],["Local White",52],["Sakura Rice Japonica Fuji",57],["Local Rice",53],["Romina Local Rice",52],
+  ["Red Kamuros",55],["Local Golden Rice",52]
+];
+const SACK_KG = 25;                  // assumed sack size
+const RICE_SACK = [            // [name, price per sack]
+  ["Local Romina",1270],["Local Laon",1150],["Jasmin Denorado",1300],["Ram's Choice",1270],["Buko Pandan",1300],
+  ["Local Choice",1300],["Prince Harvery",1300],["Sampaguita",1420],["Golden Phonex",1300],["Fuji",1420]
+];
+function paintSack(){
+  const box = $("#riceSack"); box.textContent = "";
+  RICE_SACK.forEach(([n, p]) => {
+    const d = document.createElement("div"), s = document.createElement("span"), b = document.createElement("b"), sm = document.createElement("small");
+    s.textContent = n; b.textContent = fmt(p);
+    sm.textContent = peso2(p / SACK_KG) + " per kilo"; sm.style.cssText = "display:block;color:var(--muted);font-size:13px";
+    s.appendChild(sm); d.append(s, b); box.appendChild(d);
+  });
+}
+let riceUser = [];
+try { riceUser = JSON.parse(localStorage.getItem(RICE_KEY) || "[]").filter(r => r && r[0] && r[1] > 0); } catch (e) {}
+const riceAll = () => [...RICE_DEFAULT, ...riceUser];
+function riceSave(){ try { localStorage.setItem(RICE_KEY, JSON.stringify(riceUser)); } catch (e) {} }
+const peso2 = n => "₱" + n.toLocaleString("en-PH", {minimumFractionDigits:2, maximumFractionDigits:2});
+
+function paintRice(){
+  paintSack();
+  const all = riceAll(), sel = $("#riceType"), keep = sel.value;
+  sel.textContent = "";
+  all.forEach((r, i) => { const o = document.createElement("option"); o.value = i; o.textContent = r[0] + " (₱" + r[1] + "/kg)"; sel.appendChild(o); });
+  if (keep !== "" && all[keep]) sel.value = keep;
+  $("#riceEmpty").hidden = all.length > 0;
+  $("#riceCalc").hidden = !all.length;
+  const ml = $("#riceList"); ml.textContent = "";
+  riceUser.forEach((r, j) => {
+    const row = document.createElement("div"); row.className = "mrow";
+    const t = document.createElement("span"); t.textContent = r[0] + " · ₱" + r[1] + "/kg";
+    const b = document.createElement("button"); b.textContent = "Remove"; b.setAttribute("aria-label", "Remove " + r[0]);
+    b.onclick = () => { riceUser.splice(j, 1); riceSave(); paintRice(); };
+    row.append(t, b); ml.appendChild(row);
+  });
+  calcRice();
+}
+let riceMode = "money";
+const showW = g => g < 1000 ? g.toLocaleString("en-PH") + " g" : (g / 1000).toLocaleString("en-PH", {maximumFractionDigits: 3}) + " kg";
+function calcMoney(r){
+  const raw = $("#riceM").value, m = parseFloat(raw), out = $("#riceOut"), line = $("#riceCalcLine");
+  $("#riceOutLab").textContent = "Ilagay sa timbangan";
+  if (raw === "" || !(m >= 0)){ out.textContent = "0 kg"; line.textContent = "I-type ang pera ng customer sa taas."; }
+  else {
+    const g = Math.round(m / r[1] * 1000);
+    out.textContent = showW(g);
+    line.textContent = fmt(m) + " ÷ ₱" + r[1] + "/kg = " + g.toLocaleString("en-PH") + " g" + (g >= 1000 ? " (" + Math.floor(g / 1000) + " kg" + (g % 1000 ? " " + (g % 1000) + " g" : "") + ")" : "");
+  }
+  const q = $("#riceQuick"); q.textContent = "";
+  [10, 20, 30, 50, 100, 200, 300, 500, 1000].forEach(p => {
+    const d = document.createElement("div"), s = document.createElement("span"), b = document.createElement("b");
+    s.textContent = fmt(p); b.textContent = showW(Math.round(p / r[1] * 1000)); d.append(s, b); q.appendChild(d);
+  });
+}
+function setRiceMode(m){
+  riceMode = m;
+  $("#mM").setAttribute("aria-pressed", String(m === "money")); $("#mW").setAttribute("aria-pressed", String(m !== "money"));
+  $("#moneyField").hidden = m !== "money"; $("#weightRow").hidden = m === "money";
+  calcRice();
+}
+function paintGanta(r){
+  let gk = parseFloat($("#gantaKg").value); if (!(gk > 0)) gk = 2.25;
+  $("#gantaFor").textContent = r[0] + " · ₱" + r[1] + "/kg";
+  const t = $("#gantaTable"); t.textContent = "";
+  [.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(n => {
+    const d = document.createElement("div"), s = document.createElement("span"), b = document.createElement("b"), sm = document.createElement("small");
+    s.textContent = (n === .5 ? "½" : n) + " ganta";
+    sm.textContent = (Math.round(n * gk * 1000) / 1000).toLocaleString("en-PH", {maximumFractionDigits: 3}) + " kg";
+    sm.style.cssText = "display:block;color:var(--muted);font-size:13px"; s.appendChild(sm);
+    b.textContent = fmt(Math.round(n * gk * r[1] * 100) / 100); d.append(s, b); t.appendChild(d);
+  });
+}
+function calcRice(){
+  const r = riceAll()[$("#riceType").value]; if (!r) return;
+  paintGanta(r);
+  if (riceMode === "money"){ calcMoney(r); return; }
+  $("#riceOutLab").textContent = "Presyo";
+  const raw = $("#riceW").value, w = parseFloat(raw), u = $("#riceU").value;
+  const out = $("#riceOut"), line = $("#riceCalcLine");
+  if (raw === "" || !(w >= 0)){ out.textContent = "₱0"; line.textContent = "I-type ang bigat sa taas."; }
+  else {
+    const kg = u === "g" ? w / 1000 : w, exact = Math.round(kg * r[1] * 100) / 100;
+    out.textContent = peso2(exact);
+    line.textContent = w + " " + u + " × ₱" + r[1] + "/kg" + (Number.isInteger(exact) ? "" : " (rounded: ₱" + Math.round(exact) + ")");
+  }
+  const q = $("#riceQuick"); q.textContent = "";
+  [["¼ kilo · 250 g", .25], ["½ kilo · 500 g", .5], ["¾ kilo · 750 g", .75], ["1 kilo", 1], ["2 kilo", 2], ["3 kilo", 3], ["5 kilo", 5]].forEach(([l, k]) => {
+    const d = document.createElement("div"), s = document.createElement("span"), b = document.createElement("b");
+    s.textContent = l; b.textContent = fmt(Math.round(k * r[1] * 100) / 100); d.append(s, b); q.appendChild(d);
+  });
+}
+function setView(v){
+  const rice = v === "rice";
+  $("#tabProd").setAttribute("aria-pressed", String(!rice)); $("#tabRice").setAttribute("aria-pressed", String(rice));
+  ["#q", "#chips", "#list", ".dock"].forEach(s => { $(s).hidden = rice; });
+  $("#rice").hidden = !rice;
+  if (rice) paintRice();
+}
+$("#tabProd").onclick = () => setView("prod");
+$("#tabRice").onclick = () => setView("rice");
+$("#riceType").onchange = calcRice; $("#riceW").oninput = calcRice; $("#riceU").onchange = calcRice; $("#riceM").oninput = calcRice;
+$("#mM").onclick = () => setRiceMode("money"); $("#mW").onclick = () => setRiceMode("weight");
+try { const gv = localStorage.getItem("storecalc-ganta"); if (gv && parseFloat(gv) > 0) $("#gantaKg").value = gv; } catch (e) {}
+$("#gantaKg").oninput = () => { try { localStorage.setItem("storecalc-ganta", $("#gantaKg").value); } catch (e) {} calcRice(); };
+$("#riceAdd").onclick = () => {
+  const n = $("#riceName").value.trim(), p = parseFloat($("#ricePrice").value);
+  if (!n || !(p > 0)) return;
+  riceUser.push([n, p]); riceSave(); $("#riceName").value = ""; $("#ricePrice").value = "";
+  paintRice(); $("#riceType").value = String(riceAll().length - 1); calcRice();
+};
+
+paintChips(); paintList(); paintSummary();
+</script>
+
+</body>
+</html>
